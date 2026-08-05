@@ -19,8 +19,14 @@ def test_comfyui_directory_loader_resolves_bundled_package(tmp_path):
     (bundled_package / "nodes.py").write_text(
         "class SpectrumApplyMiniMaxH3:\n"
         "    pass\n"
-        "NODE_CLASS_MAPPINGS = {'SpectrumApplyMiniMaxH3': SpectrumApplyMiniMaxH3}\n"
-        "NODE_DISPLAY_NAME_MAPPINGS = {'SpectrumApplyMiniMaxH3': 'Spectrum Apply MiniMax H3'}\n",
+        "class SpectrumMiniMaxH3ResidualCache:\n"
+        "    pass\n"
+        "NODE_CLASS_MAPPINGS = {"
+        "'SpectrumApplyMiniMaxH3': SpectrumApplyMiniMaxH3, "
+        "'SpectrumMiniMaxH3ResidualCache': SpectrumMiniMaxH3ResidualCache}\n"
+        "NODE_DISPLAY_NAME_MAPPINGS = {"
+        "'SpectrumApplyMiniMaxH3': 'Spectrum Apply MiniMax H3', "
+        "'SpectrumMiniMaxH3ResidualCache': 'Spectrum MiniMax H3 Residual Cache'}\n",
         encoding="utf-8",
     )
 
@@ -36,6 +42,7 @@ module = importlib.util.module_from_spec(spec)
 sys.modules[module_name] = module
 spec.loader.exec_module(module)
 assert 'SpectrumApplyMiniMaxH3' in module.NODE_CLASS_MAPPINGS
+assert 'SpectrumMiniMaxH3ResidualCache' in module.NODE_CLASS_MAPPINGS
 """
     environment = os.environ.copy()
     environment.pop("PYTHONPATH", None)

@@ -3,13 +3,14 @@ from __future__ import annotations
 import logging
 
 from .config import SpectrumH3Config
-from .minimax_h3 import install_h3_wrapper, require_native_minimax_h3
+from .minimax_h3 import install_h3_wrapper, is_native_minimax_h3, require_native_minimax_h3
 from .objective_media_nodes import (
     NODE_CLASS_MAPPINGS as OBJECTIVE_NODE_CLASS_MAPPINGS,
 )
 from .objective_media_nodes import (
     NODE_DISPLAY_NAME_MAPPINGS as OBJECTIVE_NODE_DISPLAY_NAME_MAPPINGS,
 )
+from .residual_cache import MiniMaxH3ResidualCacheRuntime, ResidualCacheConfig, install_residual_cache
 from .runtime import SpectrumH3Runtime
 from .sampling import install_sampler_wrappers
 
@@ -380,12 +381,62 @@ class SpectrumApplyMiniMaxH3:
         return (patched,)
 
 
+class SpectrumMiniMaxH3ResidualCache:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "enabled": ("BOOLEAN", {"default": True}),
+                "reuse_threshold": ("FLOAT", {"default": 0.05, "min": 0.0, "max": 1.0, "step": 0.01}),
+                "start_percent": ("FLOAT", {"default": 0.15, "min": 0.0, "max": 1.0, "step": 0.01}),
+                "end_percent": ("FLOAT", {"default": 0.90, "min": 0.0, "max": 1.0, "step": 0.01}),
+                "max_steps": ("INT", {"default": 2, "min": 1, "max": 10, "step": 1}),
+                "storage": (["auto", "cpu"], {"default": "auto"}),
+                "verbose": ("BOOLEAN", {"default": False}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    RETURN_NAMES = ("model",)
+    FUNCTION = "apply"
+    CATEGORY = "sampling/spectrum"
+    DESCRIPTION = (
+        "Experimental approximate MiniMax H3 residual cache. Higher thresholds skip more transformer work "
+        "but may reduce motion or detail. This node cannot be combined with Spectrum forecasting."
+    )
+
+    def apply(self, model, enabled, reuse_threshold, start_percent, end_percent, max_steps, storage, verbose):
+        if not enabled:
+            return (model,)
+        require_native_minimax_h3(model)
+        if (getattr(model, "model_options", None) or {}).get("spectrum_h3_binding") is not None:
+            raise ValueError("MiniMax H3 residual cache cannot be combined with Spectrum forecasting")
+        config = ResidualCacheConfig(
+            reuse_threshold=float(reuse_threshold),
+            start_percent=float(start_percent),
+            end_percent=float(end_percent),
+            max_steps=int(max_steps),
+            storage=str(storage),
+            verbose=bool(verbose),
+        ).validate()
+        patched = model.clone()
+        inner, _ = require_native_minimax_h3(patched)
+        runtime = MiniMaxH3ResidualCacheRuntime(config)
+        install_residual_cache(patched, runtime)
+        if not is_native_minimax_h3(inner):
+            raise TypeError("MiniMax H3 residual cache lost the native H3 model during clone")
+        return (patched,)
+
+
 NODE_CLASS_MAPPINGS = {
     "SpectrumApplyMiniMaxH3": SpectrumApplyMiniMaxH3,
+    "SpectrumMiniMaxH3ResidualCache": SpectrumMiniMaxH3ResidualCache,
     **OBJECTIVE_NODE_CLASS_MAPPINGS,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "SpectrumApplyMiniMaxH3": "Spectrum Apply MiniMax H3",
+    "SpectrumMiniMaxH3ResidualCache": "Spectrum MiniMax H3 Residual Cache",
     **OBJECTIVE_NODE_DISPLAY_NAME_MAPPINGS,
 }
 
@@ -393,4 +444,5 @@ __all__ = [
     "NODE_CLASS_MAPPINGS",
     "NODE_DISPLAY_NAME_MAPPINGS",
     "SpectrumApplyMiniMaxH3",
+    "SpectrumMiniMaxH3ResidualCache",
 ]

@@ -143,6 +143,8 @@ Multi-GPU parallel sampling remains native because distributed forecast-row tran
 
 ### Other cache/acceleration nodes
 
+**Spectrum MiniMax H3 Residual Cache** is a separate experimental accelerator. It reuses the latest complete transformer-stack residual while the target audio/video input changes remain below the configured threshold. It is model-scoped, defaults to a conservative `0.05` threshold and two consecutive skips, and cannot be combined with Spectrum forecasting. Higher thresholds or longer skip chains may reduce motion or fine detail.
+
 Do not run **EasyCache or LazyCache on the same model branch as Spectrum**. Those caches can return an approximate result without entering the native H3 wrapper, which prevents Spectrum from observing the actual feature required by its transaction. Spectrum detects the active cache and remains inactive for that run.
 
 Other downstream patches that intercept `predict_noise` are handled fail-closed: Spectrum accepts the downstream result, disables itself for the rest of that run, and releases retained forecast history.
@@ -468,6 +470,7 @@ python -m pytest -q
 ## Credits
 
 - Jiaqi Han, Juntong Shi, Puheng Li, Haotian Ye, Qiushan Guo, and Stefano Ermon for [Adaptive Spectral Feature Forecasting for Diffusion Sampling Acceleration](https://arxiv.org/abs/2603.01623) and the [official Spectrum implementation](https://github.com/hanjq17/Spectrum).
+- lihaoyun6 for the GPL-3.0 [ComfyUI-MiniMaxH3-Cache](https://github.com/lihaoyun6/ComfyUI-MiniMaxH3-Cache) residual-reuse heuristic that motivated the model-scoped cache node.
 - The [ComfyUI](https://github.com/Comfy-Org/ComfyUI) maintainers for native MiniMax H3, sampler wrappers, model patching, packed latent support, and model-management infrastructure.
 
 This repository is independent from [ComfyUI-Spectrum-Proper](https://github.com/xmarre/ComfyUI-Spectrum-Proper), which remains the dedicated FLUX implementation.
