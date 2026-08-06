@@ -4,6 +4,7 @@ if __package__:
         NODE_DISPLAY_NAME_MAPPINGS,
         SpectrumApplyMiniMaxH3,
         SpectrumMiniMaxH3ResidualCache,
+        SpectrumMiniMaxH3SolEngine,
     )
 else:
     from comfyui_spectrum_h3.nodes import (
@@ -11,6 +12,7 @@ else:
         NODE_DISPLAY_NAME_MAPPINGS,
         SpectrumApplyMiniMaxH3,
         SpectrumMiniMaxH3ResidualCache,
+        SpectrumMiniMaxH3SolEngine,
     )
 
 __all__ = [
@@ -18,4 +20,5 @@ __all__ = [
     "NODE_DISPLAY_NAME_MAPPINGS",
     "SpectrumApplyMiniMaxH3",
     "SpectrumMiniMaxH3ResidualCache",
+    "SpectrumMiniMaxH3SolEngine",
 ]

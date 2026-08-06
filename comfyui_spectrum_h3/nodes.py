@@ -13,6 +13,7 @@ from .objective_media_nodes import (
 from .residual_cache import MiniMaxH3ResidualCacheRuntime, ResidualCacheConfig, install_residual_cache
 from .runtime import SpectrumH3Runtime
 from .sampling import install_sampler_wrappers
+from .sol_engine import MiniMaxH3SolEngineRuntime, SolEngineConfig, install_sol_engine
 
 LOG = logging.getLogger(__name__)
 
@@ -429,14 +430,73 @@ class SpectrumMiniMaxH3ResidualCache:
         return (patched,)
 
 
+class SpectrumMiniMaxH3SolEngine:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "enabled": ("BOOLEAN", {"default": True}),
+                "tau": ("FLOAT", {"default": 1.0, "min": 0.01, "max": 8.0, "step": 0.05}),
+                "dense_steps": ("INT", {"default": 10, "min": 0, "max": 100, "step": 1}),
+                "dense_layers": ("INT", {"default": 2, "min": 0, "max": 50, "step": 1}),
+                "first_block_cache": ("BOOLEAN", {"default": True}),
+                "cache_threshold": ("FLOAT", {"default": 0.08, "min": 0.0, "max": 1.0, "step": 0.01}),
+                "strict": ("BOOLEAN", {"default": True}),
+                "verbose": ("BOOLEAN", {"default": False}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    RETURN_NAMES = ("model",)
+    FUNCTION = "apply"
+    CATEGORY = "sampling/spectrum"
+    DESCRIPTION = (
+        "NVIDIA Sol-Attn for native MiniMax H3 with the validated tau=1.0/dense-10-step/dense-2-layer "
+        "policy and an optional Comfy-native FirstBlockCache at threshold 0.08. Requires sol-attn 0.5.0."
+    )
+
+    def apply(
+        self,
+        model,
+        enabled,
+        tau,
+        dense_steps,
+        dense_layers,
+        first_block_cache,
+        cache_threshold,
+        strict,
+        verbose,
+    ):
+        if not enabled:
+            return (model,)
+        require_native_minimax_h3(model)
+        config = SolEngineConfig(
+            tau=float(tau),
+            dense_steps=int(dense_steps),
+            dense_layers=int(dense_layers),
+            first_block_cache=bool(first_block_cache),
+            cache_threshold=float(cache_threshold),
+            strict=bool(strict),
+            verbose=bool(verbose),
+        ).validate()
+        patched = model.clone()
+        require_native_minimax_h3(patched)
+        runtime = MiniMaxH3SolEngineRuntime(config)
+        install_sol_engine(patched, runtime)
+        return (patched,)
+
+
 NODE_CLASS_MAPPINGS = {
     "SpectrumApplyMiniMaxH3": SpectrumApplyMiniMaxH3,
     "SpectrumMiniMaxH3ResidualCache": SpectrumMiniMaxH3ResidualCache,
+    "SpectrumMiniMaxH3SolEngine": SpectrumMiniMaxH3SolEngine,
     **OBJECTIVE_NODE_CLASS_MAPPINGS,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "SpectrumApplyMiniMaxH3": "Spectrum Apply MiniMax H3",
     "SpectrumMiniMaxH3ResidualCache": "Spectrum MiniMax H3 Residual Cache",
+    "SpectrumMiniMaxH3SolEngine": "Spectrum MiniMax H3 Sol-Engine",
     **OBJECTIVE_NODE_DISPLAY_NAME_MAPPINGS,
 }
 
@@ -445,4 +505,5 @@ __all__ = [
     "NODE_DISPLAY_NAME_MAPPINGS",
     "SpectrumApplyMiniMaxH3",
     "SpectrumMiniMaxH3ResidualCache",
+    "SpectrumMiniMaxH3SolEngine",
 ]
