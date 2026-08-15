@@ -1,7 +1,11 @@
 import pytest
 import torch
 
-from comfyui_spectrum_h3.sol_engine import MiniMaxH3SolEngineRuntime, SolEngineConfig
+from comfyui_spectrum_h3.sol_engine import (
+    MiniMaxH3SolEngineRuntime,
+    SolEngineConfig,
+    _OuterSampleScope,
+)
 
 
 def test_sol_engine_config_validates_policy_ranges():
@@ -14,6 +18,32 @@ def test_sol_engine_config_validates_policy_ranges():
         SolEngineConfig(dense_layers=-1).validate()
     with pytest.raises(ValueError, match="cache_threshold"):
         SolEngineConfig(cache_threshold=-0.01).validate()
+
+
+def test_outer_sample_scope_preserves_one_sigma_noop_schedule():
+    runtime = MiniMaxH3SolEngineRuntime(SolEngineConfig())
+    scope = _OuterSampleScope(runtime)
+    latent = object()
+    calls = []
+
+    def executor(*args, **kwargs):
+        calls.append((args, kwargs))
+        return latent
+
+    result = scope(
+        executor,
+        noise=object(),
+        latent_image=latent,
+        sampler=object(),
+        sigmas=torch.tensor([0.9524]),
+        latent_shapes={"samples": (1, 2, 3)},
+    )
+
+    assert result is latent
+    assert len(calls) == 1
+    assert calls[0][0][3].tolist() == pytest.approx([0.9524])
+    assert calls[0][1]["latent_shapes"] == {"samples": (1, 2, 3)}
+    assert runtime.active is False
 
 
 def test_first_block_cache_replays_tail_residual_when_head_change_is_small():

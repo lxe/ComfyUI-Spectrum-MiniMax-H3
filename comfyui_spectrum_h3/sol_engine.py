@@ -262,8 +262,24 @@ class _OuterSampleScope:
         seed=None,
         latent_shapes=None,
     ):
-        if not isinstance(sigmas, torch.Tensor) or sigmas.ndim != 1 or len(sigmas) < 2:
+        if not isinstance(sigmas, torch.Tensor) or sigmas.ndim != 1 or len(sigmas) < 1:
             raise ValueError("MiniMax H3 Sol-Engine could not read the sampler sigma schedule")
+        # ComfyUI permits a one-value sigma schedule as an intentional zero-step
+        # pass-through.  There are no model calls for Sol-Attn or FirstBlockCache
+        # to manage, so preserve the native sampler behavior without opening a
+        # runtime scope.
+        if len(sigmas) == 1:
+            return executor(
+                noise,
+                latent_image,
+                sampler,
+                sigmas,
+                denoise_mask,
+                callback,
+                disable_pbar,
+                seed,
+                latent_shapes=latent_shapes,
+            )
         self.runtime.begin(len(sigmas) - 1)
         try:
             return executor(
